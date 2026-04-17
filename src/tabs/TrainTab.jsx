@@ -1,9 +1,9 @@
-import { useState, memo } from "react";
+import { useState } from "react";
 import { C, F } from "../theme";
 import { Card, Bar, Inp, Row, Btn } from "../components/ui";
 import { useApp } from "../AppContext";
 
-export default memo(function TrainTab() {
+export default function TrainTab() {
   const { templates, sessions, streak, today, startWorkout: startWk, activeWorkout, workoutSets, setWorkoutSets, currentExIdx, setCurrentExIdx, newPRs, setNewPRs, cancelConfirm, setCancelConfirm, cancelWorkout, finishWorkout, getPR, show } = useApp();
   const doneToday = new Set(sessions.filter(s => s.date === today).map(s => s.templateId));
   const [selectedOverride, setSelectedOverride] = useState(null);
@@ -173,4 +173,4 @@ export default memo(function TrainTab() {
       </>}
     </div>
   );
-});
+}

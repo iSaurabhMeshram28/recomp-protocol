@@ -1,4 +1,4 @@
-export const SK = { entries:"recomp-entries-v2", sessions:"recomp-sessions-v2", templates:"recomp-templates-v1", meals:"recomp-meals-v1" };
+export const SK = { entries:"recomp-entries-v2", sessions:"recomp-sessions-v2", templates:"recomp-templates-v1", meals:"recomp-meals-v1", profile:"recomp-profile" };
 
 /* ── DEFAULT WORKOUT TEMPLATES ── */
 export const DEFAULT_TEMPLATES = [

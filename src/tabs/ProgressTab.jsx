@@ -1,11 +1,10 @@
-import { memo } from "react";
 import { C } from "../theme";
 import { Card, Title } from "../components/ui";
 import { Graph } from "../components/Graph";
 import { fmt } from "../constants";
 import { useApp } from "../AppContext";
 
-export default memo(function ProgressTab() {
+export default function ProgressTab() {
   const { entries, sessions, streak, profile, curr, prs, MILESTONES, gd } = useApp();
   const ins = (() => {
     if (entries.length < 2) return null;
@@ -127,4 +126,4 @@ export default memo(function ProgressTab() {
       </Card>}
     </div>
   );
-});
+}

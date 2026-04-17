@@ -1,7 +1,6 @@
-import { memo } from "react";
 import { C } from "../theme";
 
-export const Graph = memo(function Graph({ data, dataKey, color, label, unit, height: h = 120 }) {
+export function Graph({ data, dataKey, color, label, unit, height: h = 120 }) {
   if (!data || data.length < 2) return <div style={{ background: C.surface, borderRadius: 10, padding: 14, border: `1px solid ${C.border}`, textAlign: "center", color: C.textDim, fontSize: 10, minHeight: 60, display: "flex", alignItems: "center", justifyContent: "center" }}>{label}: Need 2+ entries</div>;
   const vals = data.map(d => d[dataKey]).filter(v => v != null && !isNaN(v));
   if (vals.length < 2) return null;
@@ -25,4 +24,4 @@ export const Graph = memo(function Graph({ data, dataKey, color, label, unit, he
       </svg>
     </div>
   );
-});
+}

@@ -5,7 +5,7 @@ import { fmt } from "../constants";
 import { useApp } from "../AppContext";
 
 export default function HistoryTab() {
-  const { entries, sessions, saveEntries, setEntries, show } = useApp();
+  const { entries, sessions, saveEntries, setEntries, saveSessions, setSessions, show } = useApp();
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   const all = [
@@ -49,10 +49,14 @@ export default function HistoryTab() {
             </div>
           )}
           {item.data.notes && <div style={{ fontSize: 9, color: C.textDim, marginTop: 4, fontStyle: "italic" }}>{item.data.notes}</div>}
-          {item.type === "log" && <div style={{ marginTop: 6, textAlign: "right" }}>
-            {deleteConfirm === item.data.id ? <span style={{ fontSize: 9 }}><span style={{ color: C.textDim, marginRight: 6 }}>Delete?</span><button onClick={async () => { const u = entries.filter(e => e.id !== item.data.id); setEntries(u); await saveEntries(u); setDeleteConfirm(null); show("Deleted", "error") }} style={{ background: "none", border: "none", color: C.red, fontWeight: 700, fontSize: 9, cursor: "pointer", fontFamily: F, marginRight: 6 }}>YES</button><button onClick={() => setDeleteConfirm(null)} style={{ background: "none", border: "none", color: C.textDim, fontSize: 9, cursor: "pointer", fontFamily: F }}>NO</button></span> :
+          <div style={{ marginTop: 6, textAlign: "right" }}>
+            {deleteConfirm === item.data.id ? <span style={{ fontSize: 9 }}><span style={{ color: C.textDim, marginRight: 6 }}>Delete?</span><button onClick={() => {
+              if (item.type === "log") { const u = entries.filter(e => e.id !== item.data.id); setEntries(u); saveEntries(u); }
+              else { const u = sessions.filter(s => s.id !== item.data.id); setSessions(u); saveSessions(u); }
+              setDeleteConfirm(null); show("Deleted", "error");
+            }} style={{ background: "none", border: "none", color: C.red, fontWeight: 700, fontSize: 9, cursor: "pointer", fontFamily: F, marginRight: 6 }}>YES</button><button onClick={() => setDeleteConfirm(null)} style={{ background: "none", border: "none", color: C.textDim, fontSize: 9, cursor: "pointer", fontFamily: F }}>NO</button></span> :
               <button onClick={() => setDeleteConfirm(item.data.id)} style={{ background: "none", border: "none", color: C.textDim, fontSize: 8, cursor: "pointer", fontFamily: F, opacity: .5 }}>DELETE</button>}
-          </div>}
+          </div>
         </Card>
       ))}
     </div>

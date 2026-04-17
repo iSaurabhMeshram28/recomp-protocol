@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { C, CSS } from "./theme";
 import { SK, DEFAULT_TEMPLATES, DEFAULT_MEALS, buildMilestones, uid, fmt } from "./constants";
 import { AppContext } from "./AppContext";
@@ -7,7 +7,6 @@ import LogTab from "./tabs/LogTab";
 import ProgressTab from "./tabs/ProgressTab";
 import ProgramTab from "./tabs/ProgramTab";
 import HistoryTab from "./tabs/HistoryTab";
-import { PROFILE_KEY } from "./storage";
 
 export default function App({ profile, setProfile }) {
   const [tab, setTab] = useState("train");
@@ -40,44 +39,40 @@ export default function App({ profile, setProfile }) {
   const today = new Date().toISOString().split("T")[0];
   const [form, setForm] = useState({ date: today, weight: "", calories: "", protein: "", carbs: "", fats: "", steps: "", sleep: "", energy: "7", water: "", notes: "" });
 
-  const show = useCallback((msg, type = "success") => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500) }, []);
+  const show = (msg, type = "success") => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500) };
 
-  // Load
+  // Load from localStorage
   useEffect(() => {
-    (async () => {
-      try { const r = await window.storage.get(SK.entries); if (r?.value) setEntries(JSON.parse(r.value)) } catch (e) { console.error('[App] Failed to load entries:', e) }
-      try { const r = await window.storage.get(SK.sessions); if (r?.value) setSessions(JSON.parse(r.value)) } catch (e) { console.error('[App] Failed to load sessions:', e) }
-      try { const r = await window.storage.get(SK.templates); if (r?.value) setTemplates(JSON.parse(r.value)) } catch (e) { console.error('[App] Failed to load templates:', e) }
-      try { const r = await window.storage.get(SK.meals); if (r?.value) setMeals(JSON.parse(r.value)) } catch (e) { console.error('[App] Failed to load meals:', e) }
-      setLoaded(true);
-    })()
+    try { const r = localStorage.getItem(SK.entries); if (r) setEntries(JSON.parse(r)) } catch {}
+    try { const r = localStorage.getItem(SK.sessions); if (r) setSessions(JSON.parse(r)) } catch {}
+    try { const r = localStorage.getItem(SK.templates); if (r) setTemplates(JSON.parse(r)) } catch {}
+    try { const r = localStorage.getItem(SK.meals); if (r) setMeals(JSON.parse(r)) } catch {}
+    setLoaded(true);
   }, []);
 
-  const saveEntries = useCallback(async d => { try { await window.storage.set(SK.entries, JSON.stringify(d)) } catch (e) { console.error('[App] Failed to save entries:', e); show('Failed to sync entries', 'error') } }, [show]);
-  const saveSessions = useCallback(async d => { try { await window.storage.set(SK.sessions, JSON.stringify(d)) } catch (e) { console.error('[App] Failed to save sessions:', e); show('Failed to sync sessions', 'error') } }, [show]);
-  const saveTemplates = useCallback(async d => { try { await window.storage.set(SK.templates, JSON.stringify(d)) } catch (e) { console.error('[App] Failed to save templates:', e); show('Failed to sync templates', 'error') } }, [show]);
-  const saveMeals = useCallback(async d => { try { await window.storage.set(SK.meals, JSON.stringify(d)) } catch (e) { console.error('[App] Failed to save meals:', e); show('Failed to sync meals', 'error') } }, [show]);
-  const saveProfile = useCallback(async p => { setProfile(p); try { await window.storage.set(PROFILE_KEY, JSON.stringify(p)) } catch (e) { console.error('[App] Failed to save profile:', e); show('Failed to sync profile', 'error') } }, [setProfile, show]);
-  const uf = useCallback((k, v) => setForm(p => ({ ...p, [k]: v })), []);
+  const saveEntries = d => { try { localStorage.setItem(SK.entries, JSON.stringify(d)) } catch { show('Failed to save', 'error') } };
+  const saveSessions = d => { try { localStorage.setItem(SK.sessions, JSON.stringify(d)) } catch { show('Failed to save', 'error') } };
+  const saveTemplates = d => { try { localStorage.setItem(SK.templates, JSON.stringify(d)) } catch { show('Failed to save', 'error') } };
+  const saveMeals = d => { try { localStorage.setItem(SK.meals, JSON.stringify(d)) } catch { show('Failed to save', 'error') } };
+  const saveProfile = p => { setProfile(p); try { localStorage.setItem(SK.profile, JSON.stringify(p)) } catch { show('Failed to save', 'error') } };
+  const uf = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
   // Submit daily log
-  const submitLog = useCallback(async () => {
+  const submitLog = () => {
     if (!form.date || !form.weight) { show("Date & weight required!", "error"); return }
     const entry = { id: uid(), date: form.date, weight: parseFloat(form.weight) || null, calories: parseInt(form.calories) || null, protein: parseInt(form.protein) || null, carbs: parseInt(form.carbs) || null, fats: parseInt(form.fats) || null, steps: parseInt(form.steps) || null, sleep: parseFloat(form.sleep) || null, energy: parseInt(form.energy) || null, water: parseFloat(form.water) || null, notes: form.notes };
     let u = [...entries]; const idx = u.findIndex(e => e.date === entry.date);
     if (idx >= 0) u[idx] = { ...u[idx], ...entry }; else u.push(entry);
-    u.sort((a, b) => a.date.localeCompare(b.date)); setEntries(u); await saveEntries(u);
+    u.sort((a, b) => a.date.localeCompare(b.date)); setEntries(u); saveEntries(u);
     setForm({ date: today, weight: "", calories: "", protein: "", carbs: "", fats: "", steps: "", sleep: "", energy: "7", water: "", notes: "" }); show("Logged!");
-  }, [form, entries, today, saveEntries, show]);
+  };
 
   // ── WORKOUT TRACKER LOGIC ──
-  const startWorkout = useCallback((tplId) => {
+  const startWorkout = (tplId) => {
     const tpl = templates.find(t => t.id === tplId); if (!tpl) return;
     const sets = {};
-    // Check if there's already a session today for this template
     const todaySession = [...sessions].reverse().find(s => s.templateId === tplId && s.date === today);
     if (todaySession) {
-      // Resume: load existing session data with sets pre-marked done
       tpl.exercises.forEach(ex => {
         const savedEx = todaySession.exercises?.find(e => e.id === ex.id);
         sets[ex.id] = Array.from({ length: ex.sets }, (_, i) => ({
@@ -88,7 +83,6 @@ export default function App({ profile, setProfile }) {
       });
       setEditingSessionId(todaySession.id);
     } else {
-      // New: pre-fill from last session of same type
       const lastSession = [...sessions].reverse().find(s => s.templateId === tplId);
       tpl.exercises.forEach(ex => {
         const lastEx = lastSession?.exercises?.find(e => e.id === ex.id);
@@ -101,9 +95,9 @@ export default function App({ profile, setProfile }) {
       setEditingSessionId(null);
     }
     setWorkoutSets(sets); setActiveWorkout(tplId); setCurrentExIdx(0); setNewPRs([]); setCancelConfirm(false);
-  }, [templates, sessions, today]);
+  };
 
-  const finishWorkout = useCallback(async () => {
+  const finishWorkout = () => {
     const tpl = templates.find(t => t.id === activeWorkout); if (!tpl) return;
     const totalSets = tpl.exercises.reduce((a, ex) => a + (ex.sets || 0), 0);
     const sessionData = {
@@ -114,39 +108,36 @@ export default function App({ profile, setProfile }) {
     };
     let u;
     if (editingSessionId) {
-      // Update existing session
       u = sessions.map(s => s.id === editingSessionId ? { ...s, ...sessionData } : s);
     } else {
-      // New session
       u = [...sessions, { id: uid(), ...sessionData }];
     }
-    setSessions(u); await saveSessions(u);
+    setSessions(u); saveSessions(u);
     setActiveWorkout(null); setWorkoutSets({}); setNewPRs([]); setEditingSessionId(null); show(editingSessionId ? "Workout updated!" : "Workout saved!");
-  }, [templates, activeWorkout, workoutSets, sessions, editingSessionId, today, saveSessions, show]);
+  };
 
-  const cancelWorkout = useCallback(async () => {
+  const cancelWorkout = () => {
     if (editingSessionId) {
       const u = sessions.filter(s => s.id !== editingSessionId);
-      setSessions(u); await saveSessions(u);
+      setSessions(u); saveSessions(u);
     }
     setActiveWorkout(null); setWorkoutSets({}); setNewPRs([]); setEditingSessionId(null); setCancelConfirm(false);
-  }, [editingSessionId, sessions, saveSessions]);
+  };
 
   // ── PR CALCULATION ──
-  const getPR = useCallback((exId) => {
+  const getPR = (exId) => {
     let best = null;
     sessions.forEach(s => { s.exercises?.forEach(ex => { if (ex.id === exId) { ex.sets?.forEach(set => { if (set.weight && (!best || set.weight > best.weight)) best = { weight: set.weight, reps: set.reps, date: s.date } }) } }) });
     return best;
-  }, [sessions]);
-  const getAllPRs = useCallback(() => {
+  };
+  const getAllPRs = () => {
     const allExIds = new Set();
     const exNames = {};
     templates.forEach(t => t.exercises.forEach(ex => { allExIds.add(ex.id); exNames[ex.id] = ex.name }));
     return [...allExIds].map(id => ({ id, name: exNames[id], pr: getPR(id) })).filter(p => p.pr);
-  }, [templates, getPR]);
+  };
 
-  // ── STREAK CALCULATION ──
-  const getStreak = useCallback(() => {
+  const getStreak = () => {
     const allDates = new Set();
     entries.forEach(e => allDates.add(e.date));
     sessions.forEach(s => allDates.add(s.date));
@@ -182,46 +173,34 @@ export default function App({ profile, setProfile }) {
       heatmap.push({ date: ds, status: daySessions.length > 0 ? "trained" : hasEntry ? "logged" : "none", pct });
     }
     return { current: streak, best: Math.max(best, streak), thisWeek, heatmap };
-  }, [entries, sessions]);
+  };
 
   const curr = entries.length ? entries[entries.length - 1].weight || profile.startWeight : profile.startWeight;
-  const MILESTONES = useMemo(() => buildMilestones(profile.startWeight, profile.targetWeight), [profile.startWeight, profile.targetWeight]);
-  const streak = useMemo(() => getStreak(), [getStreak]);
-  const prs = useMemo(() => getAllPRs(), [getAllPRs]);
-  const gd = useMemo(() => entries.map(e => ({ ...e, label: fmt(e.date) })), [entries]);
+  const MILESTONES = buildMilestones(profile.startWeight, profile.targetWeight);
+  const streak = getStreak();
+  const prs = getAllPRs();
+  const gd = entries.map(e => ({ ...e, label: fmt(e.date) }));
 
   const tabItems = [
     { id: "train", label: "Train" }, { id: "log", label: "Log" }, { id: "progress", label: "Progress" },
     { id: "program", label: "Program" }, { id: "history", label: "History" },
   ];
 
-  const ctx = useMemo(() => ({
-    // Data
+  const ctx = {
     entries, sessions, templates, meals, profile, today, streak, prs, gd, curr, MILESTONES,
-    // Setters
     setEntries, setSessions, setTemplates, setMeals,
-    // Persistence
     saveEntries, saveSessions, saveTemplates, saveMeals, saveProfile,
-    // Workout state
     activeWorkout, setActiveWorkout, workoutSets, setWorkoutSets,
     currentExIdx, setCurrentExIdx, newPRs, setNewPRs,
     cancelConfirm, setCancelConfirm, editingSessionId,
-    // Workout actions
     startWorkout, finishWorkout, cancelWorkout, getPR,
-    // Log form
     form, uf, submitLog,
-    // Program editing
     expandedDay, setExpandedDay,
     editingTemplate, setEditingTemplate, editingMeal, setEditingMeal,
     addingTemplate, setAddingTemplate, addingExercise, setAddingExercise,
     addingMeal, setAddingMeal,
-    // UI
     show, setTab,
-  }), [entries, sessions, templates, meals, profile, today, streak, prs, gd, curr, MILESTONES,
-    saveEntries, saveSessions, saveTemplates, saveMeals, saveProfile,
-    activeWorkout, workoutSets, currentExIdx, newPRs, cancelConfirm, editingSessionId,
-    startWorkout, finishWorkout, cancelWorkout, getPR,
-    form, expandedDay, editingTemplate, editingMeal, addingTemplate, addingExercise, addingMeal, show, submitLog, uf]);
+  };
 
   if (!loaded) return (<div className="rc-app" style={{ alignItems: "center", justifyContent: "center", minHeight: "100vh" }}><style>{CSS}</style><div style={{ textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 800, color: C.accent }}>RECOMP</div><div style={{ fontSize: 11, color: C.textDim, marginTop: 4 }}>Loading...</div></div></div>);
 
@@ -229,14 +208,14 @@ export default function App({ profile, setProfile }) {
     <AppContext.Provider value={ctx}>
     <div className="rc-app">
       <style>{CSS}</style>
-      {toast && <div role="alert" aria-live="assertive" style={{ position: "fixed", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 100, padding: "9px 22px", borderRadius: 8, fontSize: 11, fontWeight: 700, fontFamily: "'IBM Plex Mono',monospace", background: toast.type === "error" ? C.red : C.green, color: "#fff", animation: "fadeIn .2s ease", boxShadow: "0 8px 30px rgba(0,0,0,.4)" }}>{toast.msg}</div>}
-      <nav className="rc-sidebar" aria-label="Main navigation">
+      {toast && <div style={{ position: "fixed", top: 14, left: "50%", transform: "translateX(-50%)", zIndex: 100, padding: "9px 22px", borderRadius: 8, fontSize: 11, fontWeight: 700, fontFamily: "'IBM Plex Mono',monospace", background: toast.type === "error" ? C.red : C.green, color: "#fff", animation: "fadeIn .2s ease", boxShadow: "0 8px 30px rgba(0,0,0,.4)" }}>{toast.msg}</div>}
+      <nav className="rc-sidebar">
         <div className="rc-sb-brand">
           <div style={{ fontSize: 15, fontWeight: 800, color: C.accent }}>RECOMP</div>
           <div style={{ fontSize: 9, color: C.textDim, marginTop: 3 }}>{curr}kg {"\u2192"} {profile.targetWeight}kg</div>
           <div style={{ fontSize: 9, color: C.textDim }}>{streak.current} day streak</div>
         </div>
-        {tabItems.map(t => <button key={t.id} className={tab === t.id ? "active" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>{t.label}</button>)}
+        {tabItems.map(t => <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>{t.label}</button>)}
         <div style={{ marginTop: "auto", padding: "14px 18px", borderTop: `1px solid ${C.border}`, fontSize: 8, color: C.textDim, lineHeight: 1.6 }}>PPL Split · 6 days<br />{profile.calories} cal · {profile.protein}g prot<br />{sessions.length} sessions logged</div>
       </nav>
       <div className="rc-body">
@@ -248,10 +227,10 @@ export default function App({ profile, setProfile }) {
             </div>
           </div>
         </div>
-        <main className="rc-page" role="main">
+        <main className="rc-page">
           {activeWorkout && tab !== "train" && (() => {
             const tpl = templates.find(t => t.id === activeWorkout);
-            return <div role="button" tabIndex={0} aria-label={`Resume workout: ${tpl?.name || 'Unknown'}`} onClick={() => setTab("train")} onKeyDown={e => e.key === 'Enter' && setTab('train')} style={{ cursor: "pointer", padding: "8px 14px", marginBottom: 10, borderRadius: 8, background: C.accentDim, border: `1px solid ${C.accent}40`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            return <div onClick={() => setTab("train")} style={{ cursor: "pointer", padding: "8px 14px", marginBottom: 10, borderRadius: 8, background: C.accentDim, border: `1px solid ${C.accent}40`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: C.accent }}>{"\u23F8"} Workout in progress — {tpl?.name || "Unknown"}</div>
               <div style={{ fontSize: 9, fontWeight: 700, color: C.accent }}>RESUME →</div>
             </div>;
@@ -263,8 +242,8 @@ export default function App({ profile, setProfile }) {
           {tab === "history" && <HistoryTab />}
         </main>
       </div>
-      <nav className="rc-nav" aria-label="Mobile navigation">
-        {tabItems.map(t => <button key={t.id} className={tab === t.id ? "active" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      <nav className="rc-nav">
+        {tabItems.map(t => <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </nav>
     </div>
     </AppContext.Provider>
