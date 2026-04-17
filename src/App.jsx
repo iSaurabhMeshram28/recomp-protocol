@@ -141,7 +141,27 @@ export default function App({ profile, setProfile }) {
     const allDates = new Set();
     entries.forEach(e => allDates.add(e.date));
     sessions.forEach(s => allDates.add(s.date));
-    if (allDates.size === 0) return { current: 0, best: 0, thisWeek: 0, heatmap: [] };
+    const buildHeatmap = () => {
+      const heatmap = []; const hd = new Date();
+      for (let i = 364; i >= 0; i--) {
+        const dd = new Date(hd); dd.setDate(dd.getDate() - i); const ds = dd.toISOString().split("T")[0];
+        const daySessions = sessions.filter(s => s.date === ds);
+        const hasEntry = entries.some(e => e.date === ds);
+        let pct = 0;
+        if (daySessions.length > 0) {
+          let totalSets = 0, doneSets = 0;
+          daySessions.forEach(s => {
+            const completed = s.exercises?.reduce((a, ex) => a + (ex.sets?.filter(st => st.weight > 0 || st.reps > 0).length || 0), 0) || 0;
+            doneSets += completed;
+            totalSets += s.totalSets || completed;
+          });
+          pct = totalSets > 0 ? doneSets / totalSets : 1;
+        }
+        heatmap.push({ date: ds, status: daySessions.length > 0 ? "trained" : hasEntry ? "logged" : "none", pct });
+      }
+      return heatmap;
+    };
+    if (allDates.size === 0) return { current: 0, best: 0, thisWeek: 0, heatmap: buildHeatmap() };
     let streak = 0, best = 0, d = new Date(); d.setHours(0, 0, 0, 0);
     while (true) {
       const ds = d.toISOString().split("T")[0];
@@ -155,24 +175,7 @@ export default function App({ profile, setProfile }) {
     }
     const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
     const thisWeek = sessions.filter(s => new Date(s.date) >= weekAgo).length;
-    const heatmap = []; const hd = new Date();
-    for (let i = 364; i >= 0; i--) {
-      const dd = new Date(hd); dd.setDate(dd.getDate() - i); const ds = dd.toISOString().split("T")[0];
-      const daySessions = sessions.filter(s => s.date === ds);
-      const hasEntry = entries.some(e => e.date === ds);
-      let pct = 0;
-      if (daySessions.length > 0) {
-        let totalSets = 0, doneSets = 0;
-        daySessions.forEach(s => {
-          const completed = s.exercises?.reduce((a, ex) => a + (ex.sets?.filter(st => st.weight > 0 || st.reps > 0).length || 0), 0) || 0;
-          doneSets += completed;
-          totalSets += s.totalSets || completed; // fallback for old sessions without totalSets
-        });
-        pct = totalSets > 0 ? doneSets / totalSets : 1;
-      }
-      heatmap.push({ date: ds, status: daySessions.length > 0 ? "trained" : hasEntry ? "logged" : "none", pct });
-    }
-    return { current: streak, best: Math.max(best, streak), thisWeek, heatmap };
+    return { current: streak, best: Math.max(best, streak), thisWeek, heatmap: buildHeatmap() };
   };
 
   const curr = entries.length ? entries[entries.length - 1].weight || profile.startWeight : profile.startWeight;
